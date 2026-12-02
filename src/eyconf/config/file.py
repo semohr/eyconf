@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from dataclasses import is_dataclass
 from pathlib import Path
 from typing import (
@@ -33,6 +34,9 @@ if TYPE_CHECKING:
 D = TypeVar("D", bound="DataclassInstance")
 
 log = logging.getLogger(__name__)
+
+# Placeholder names accept both lowercase and uppercase letters
+_ENV_VAR_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
 
 
 class EYConf(Config[D]):
@@ -144,6 +148,41 @@ class EYConf(Config[D]):
 
         with open(self.path) as file:
             # TODO: Handle scanner errors
-            data = merge_dicts(default_data, yaml.safe_load(file), priority="b")
+            yaml_text = _interpolate_environment_variables(file.read())
+            data = merge_dicts(default_data, yaml.safe_load(yaml_text), priority="b")
 
         return data
+
+
+def _interpolate_environment_variables(text: str) -> str:
+    """Substitute supported environment placeholders in raw YAML text."""
+
+    def substitute(match: re.Match[str]) -> str:
+        name, fallback = match.groups()
+        value = os.environ.get(name)
+        if fallback is not None and not value:
+            value = fallback
+        elif value is None:
+            raise ValueError(f"Environment variable {name} is not set")
+
+        if name.upper().endswith("_FILE"):
+            path = Path(value)
+            try:
+                contents = path.read_text()
+            except (OSError, UnicodeError) as error:
+                raise ValueError(
+                    f"Unable to read file for environment variable {name}"
+                ) from error
+
+            contents = contents.rstrip()
+            if "\n" in contents or "\r" in contents:
+                raise ValueError(
+                    f"File for environment variable {name} must contain at most one line"
+                )
+            if not contents:
+                log.warning("File for environment variable %s is empty", name)
+            return contents
+
+        return value
+
+    return _ENV_VAR_PATTERN.sub(substitute, text)
