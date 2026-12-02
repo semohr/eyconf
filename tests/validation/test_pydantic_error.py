@@ -12,6 +12,7 @@ try:
 except ImportError:
     pytest.skip("Pydantic is not installed, skipping tests.", allow_module_level=True)
 
+from eyconf.validation.backends.pydantic import to_ConfigurationError
 from eyconf.validation.exceptions import ConfigurationError, MultiConfigurationError
 
 
@@ -55,15 +56,15 @@ class NestedOuter:
 # --------------------------------------------------------------------------- #
 
 
-class TestFromPydanticErrors:
-    """Test :meth:`ConfigurationError.from_pydantic_errors`."""
+class TestToConfigurationError:
+    """Test :func:`to_ConfigurationError`."""
 
     # -- Single error -------------------------------------------------------
 
     def test_single_error_returns_ConfigurationError(self):
         """A single validation error produces a ConfigurationError."""
         error = _validation_error(int, "not_an_int")
-        result = ConfigurationError.from_pydantic_errors(error)
+        result = to_ConfigurationError(error)
 
         assert isinstance(result, ConfigurationError)
         assert "not_an_int" in result.message or "int" in result.message.lower()
@@ -71,7 +72,7 @@ class TestFromPydanticErrors:
     def test_single_error_includes_section_from_loc(self):
         """The error path (loc) is mapped to the section field."""
         error = _validation_error(SimpleSchema, {"a": "bad", "b": "ok"})
-        result = ConfigurationError.from_pydantic_errors(error)
+        result = to_ConfigurationError(error)
 
         assert isinstance(result, ConfigurationError)
         # The section should reflect the field name that failed
@@ -80,7 +81,7 @@ class TestFromPydanticErrors:
     def test_single_error_includes_message(self):
         """The Pydantic error message is preserved."""
         error = _validation_error(SimpleSchema, {"a": "bad", "b": "ok"})
-        result = ConfigurationError.from_pydantic_errors(error)
+        result = to_ConfigurationError(error)
 
         assert isinstance(result, ConfigurationError)
         assert result.message  # non-empty message
@@ -90,7 +91,7 @@ class TestFromPydanticErrors:
     def test_nested_error_path_is_dot_joined(self):
         """Nested field loc tuples are joined with dots."""
         error = _validation_error(NestedOuter, {"name": "ok", "inner": {"x": "bad"}})
-        result = ConfigurationError.from_pydantic_errors(error)
+        result = to_ConfigurationError(error)
 
         assert isinstance(result, ConfigurationError)
         assert result.section == "inner.x"
@@ -98,7 +99,7 @@ class TestFromPydanticErrors:
     def test_missing_nested_field_uses_parent_section(self):
         """Missing fields keep their enclosing section."""
         error = _validation_error(NestedOuter, {"name": "ok", "inner": {}})
-        result = ConfigurationError.from_pydantic_errors(error)
+        result = to_ConfigurationError(error)
 
         assert isinstance(result, ConfigurationError)
         assert result.section == "inner"
@@ -109,7 +110,7 @@ class TestFromPydanticErrors:
     def test_multiple_errors_return_MultiConfigurationError(self):
         """Multiple validation errors produce a MultiConfigurationError."""
         error = _validation_error(SimpleSchema, {"a": "bad", "b": 123})
-        result = ConfigurationError.from_pydantic_errors(error)
+        result = to_ConfigurationError(error)
 
         assert isinstance(result, MultiConfigurationError)
         assert len(result.errors) == 2
@@ -117,7 +118,7 @@ class TestFromPydanticErrors:
     def test_multiple_errors_preserve_all_messages(self):
         """Each error in MultiConfigurationError retains its original message."""
         error = _validation_error(SimpleSchema, {"a": "bad", "b": 123})
-        result = ConfigurationError.from_pydantic_errors(error)
+        result = to_ConfigurationError(error)
 
         assert isinstance(result, MultiConfigurationError)
         sections = {e.section for e in result.errors}
@@ -130,7 +131,7 @@ class TestFromPydanticErrors:
         e1 = _validation_error(int, "bad1")
         e2 = _validation_error(str, 456)
 
-        result = ConfigurationError.from_pydantic_errors([e1, e2])
+        result = to_ConfigurationError([e1, e2])
 
         assert isinstance(result, MultiConfigurationError)
         assert len(result.errors) == 2
@@ -143,6 +144,6 @@ class TestFromPydanticErrors:
         error = _validation_error(int, "not_int")
         # Most type errors on root produce loc=(), but some backends differ.
         # We just assert the function doesn't crash.
-        result = ConfigurationError.from_pydantic_errors(error)
+        result = to_ConfigurationError(error)
         assert isinstance(result, ConfigurationError)
         assert result.message  # always has a message

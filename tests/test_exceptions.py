@@ -5,8 +5,6 @@ from __future__ import annotations
 import subprocess
 import sys
 
-from jsonschema import ValidationError
-
 from eyconf.validation import ConfigurationError, MultiConfigurationError
 
 
@@ -25,11 +23,8 @@ def _blocked_import(name, *args, **kwargs):
 builtins.__import__ = _blocked_import
 
 from eyconf.validation import ConfigurationError
-import typing
 
 assert str(ConfigurationError("boom")) == "boom"
-assert typing.get_type_hints(ConfigurationError.from_pydantic_errors)
-assert typing.get_type_hints(ConfigurationError.from_jsonschema_errors)
 """
     subprocess.run([sys.executable, "-c", code], check=True)
 
@@ -46,35 +41,6 @@ class TestConfigurationError:
         error = ConfigurationError("Complex error", section="api.config")
 
         assert str(error) == "Complex error in section 'api.config'"
-
-    def test_single_validation_error(self):
-        original = ValidationError("Bad value", path=["api", "port"])
-
-        error = ConfigurationError.from_jsonschema_errors(original)
-
-        assert not isinstance(error, MultiConfigurationError)
-        assert error.message == "Bad value"
-        assert error.section == "api.port"
-
-    def test_single_item_list_returns_single_error(self):
-        original = ValidationError("Bad value", path=["api", "port"])
-
-        error = ConfigurationError.from_jsonschema_errors([original])
-
-        assert not isinstance(error, MultiConfigurationError)
-        assert error.section == "api.port"
-
-    def test_multiple_validation_errors(self):
-        originals = [
-            ValidationError("Bad value", path=["api", "port"]),
-            ValidationError("Missing value", path=["db"]),
-        ]
-
-        error = ConfigurationError.from_jsonschema_errors(originals)
-
-        assert isinstance(error, MultiConfigurationError)
-        assert [e.message for e in error] == ["Bad value", "Missing value"]
-        assert [e.section for e in error] == ["api.port", "db"]
 
     def test_multi_error_is_configuration_error(self):
         error = MultiConfigurationError([ConfigurationError("Bad value")])

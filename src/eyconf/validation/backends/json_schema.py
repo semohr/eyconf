@@ -19,14 +19,14 @@ from typing import (
 # for some reason typing  Sequence and abc sequence are not the same type
 from typing import Sequence as TypingSequence  # noqa: UP035
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 
 from eyconf.asdict import asdict_with_aliases
 from eyconf.constants import primitive_type_mapping
 from eyconf.decorators import marked_as_allow_additional
 from eyconf.type_utils import get_type_hints_resolve_namespace, is_dataclass_type
 from eyconf.utils import metadata_fields_from_dataclass
-from eyconf.validation import ConfigurationError
+from eyconf.validation import ConfigurationError, MultiConfigurationError
 
 from .interface import D, JsonSchema, Validator
 
@@ -103,7 +103,7 @@ class JsonSchemaValidator(Validator[D]):
             log.error("Validation errors in configuration data!")
             log.debug(f"Data: {json.dumps(data, indent=2)}")
             log.debug(f"Schema: {json.dumps(schema, indent=2)}")
-            raise ConfigurationError.from_jsonschema_errors(errors) from errors[0]
+            raise to_ConfigurationError(errors) from errors[0]
 
     def _allow_none_in_schema(
         self,
@@ -248,3 +248,20 @@ class JsonSchemaValidator(Validator[D]):
             [primitive_type_mapping[t] for t in types if t in primitive_type_mapping]
         )
         return type_names[0] if len(type_names) == 1 else type_names
+
+
+def to_ConfigurationError(
+    error: ValidationError | list[ValidationError],
+) -> ConfigurationError:
+    """Convert jsonschema validation errors into configuration errors."""
+    errors = error if isinstance(error, list) else [error]
+    config_errors = [
+        ConfigurationError(
+            e.message,
+            ".".join(str(p) for p in e.path) or None,
+        )
+        for e in errors
+    ]
+    if len(config_errors) == 1:
+        return config_errors[0]
+    return MultiConfigurationError(config_errors)
