@@ -21,7 +21,7 @@ classifiers = [
     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Operating System :: OS Independent",
 ]
-dependencies = ["typing-extensions", "pyyaml"]
+dependencies = ["pyyaml"]
 
 [project.optional-dependencies]
 cli = ["typer"]
@@ -39,7 +39,7 @@ dev = [
     "eyconf",
 ]
 lint = ["ruff>=0.14.11"]
-test = ["pytest>=9.0.2", "pytest-cov>=5.0.0"]
+test = ["pytest>=9.0.2", "pytest-cov>=5.0.0", "typing-extensions"]
 typed = ["mypy>=1.19.1", "types-pyyaml", "types-jsonschema"]
 docs = [
     "sphinx>=8.0.2",

@@ -511,7 +511,6 @@ version = "0.8.0"
 source = { editable = "." }
 dependencies = [
     { name = "pyyaml" },
-    { name = "typing-extensions" },
 ]
 
 [package.optional-dependencies]
@@ -544,6 +543,7 @@ dev = [
     { name = "sphinxcontrib-typer", extra = ["html"] },
     { name = "types-jsonschema" },
     { name = "types-pyyaml" },
+    { name = "typing-extensions" },
 ]
 docs = [
     { name = "furo" },
@@ -562,6 +562,7 @@ lint = [
 test = [
     { name = "pytest" },
     { name = "pytest-cov" },
+    { name = "typing-extensions" },
 ]
 typed = [
     { name = "mypy" },
@@ -575,7 +576,6 @@ requires-dist = [
     { name = "pydantic", marker = "extra == 'pydantic'", specifier = ">=2.0.0" },
     { name = "pyyaml" },
     { name = "typer", marker = "extra == 'cli'" },
-    { name = "typing-extensions" },
 ]
 provides-extras = ["cli", "pydantic", "jsonschema"]
 
@@ -597,6 +597,7 @@ dev = [
     { name = "sphinxcontrib-typer", extras = ["html"], specifier = ">=0.5.0" },
     { name = "types-jsonschema" },
     { name = "types-pyyaml" },
+    { name = "typing-extensions" },
 ]
 docs = [
     { name = "furo", specifier = ">=2024.8.6" },
@@ -612,6 +613,7 @@ lint = [{ name = "ruff", specifier = ">=0.14.11" }]
 test = [
     { name = "pytest", specifier = ">=9.0.2" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
+    { name = "typing-extensions" },
 ]
 typed = [
     { name = "mypy", specifier = ">=1.19.1" },
