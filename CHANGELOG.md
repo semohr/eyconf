@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- YAML tags in config files: `!env NAME`, `!env:file NAME`, and `!file PATH`. Exposed through `EnvLoader`.
+
 ## [0.8.0]
 
 ### Changed
