@@ -20,6 +20,7 @@ import yaml
 
 from eyconf.asdict import asdict_with_aliases
 from eyconf.generate_yaml import dataclass_to_yaml
+from eyconf.loader import EnvLoader
 from eyconf.utils import (
     merge_dicts,
 )
@@ -156,7 +157,11 @@ class EYConf(Config[D]):
             yaml_text = file.read()
             if self.enable_env_replace:
                 yaml_text = _interpolate_environment_variables(yaml_text)
-            data = merge_dicts(default_data, yaml.safe_load(yaml_text), priority="b")
+            data = merge_dicts(
+                default_data,
+                yaml.load(yaml_text, Loader=EnvLoader),
+                priority="b",
+            )
 
         return data
 
