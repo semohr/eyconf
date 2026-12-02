@@ -23,6 +23,20 @@ config = CustomConfig(ConfigSchema)
 
 {ref}`Why can I not just provide a path to the constructor? <faq:why-can-i-not-just-provide-a-path-to-the-constructor>`
 
+## Environment Variables in YAML
+
+EYConf interpolates supported environment-variable placeholders in the raw YAML text before parsing it:
+
+```yaml
+host: ${APP_HOST}
+port: ${APP_PORT:-8080}
+password: ${APP_PASSWORD_FILE:-/run/secrets/password}
+```
+
+`${VAR}` requires `VAR` to be set; an explicitly empty value is allowed. `${VAR:-default}` uses the default when `VAR` is unset or empty. A variable ending in `_FILE` is treated as a path, and the file's text is substituted. `_FILE` values may contain one line/value; trailing whitespace is stripped, while leading and internal whitespace is preserved. Newlines within the value are rejected. An empty file logs a warning and substitutes an empty value. Missing variables, unreadable files, and multiline files raise errors.
+
+Interpolation also applies inside comments. Substituted values are not escaped or quoted for YAML, and placeholders inside environment values, defaults, or file contents are not interpolated recursively. Ensure that each value is valid in its YAML context.
+
 ## Without YAML File / Memory Only Validation
 
 Sometimes you might want to create a configuration without creating or loading a YAML file. This is possible by using
