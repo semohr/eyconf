@@ -49,11 +49,13 @@ class EYConf(Config[D]):
     """
 
     path: Path
+    enable_env_replace: bool
 
     def __init__(
         self,
         schema: type[D],
         validator: Validator[D] | None = None,
+        enable_env_replace: bool = True,
     ):
         if not is_dataclass(schema) or not isinstance(schema, type):
             raise ValueError(
@@ -61,6 +63,7 @@ class EYConf(Config[D]):
             )
         self.path = self.get_file()
         self._schema = schema
+        self.enable_env_replace = enable_env_replace
 
         # Bootstrap config
         if not self.path.exists():
@@ -148,7 +151,9 @@ class EYConf(Config[D]):
 
         with open(self.path) as file:
             # TODO: Handle scanner errors
-            yaml_text = _interpolate_environment_variables(file.read())
+            yaml_text = file.read()
+            if self.enable_env_replace:
+                yaml_text = _interpolate_environment_variables(yaml_text)
             data = merge_dicts(default_data, yaml.safe_load(yaml_text), priority="b")
 
         return data
