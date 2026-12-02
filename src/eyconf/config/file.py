@@ -36,7 +36,9 @@ D = TypeVar("D", bound="DataclassInstance")
 log = logging.getLogger(__name__)
 
 # Placeholder names accept both lowercase and uppercase letters
-_ENV_VAR_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
+_ENV_VAR_PATTERN = re.compile(
+    r"\$\$|\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?::-(?P<fallback>[^}]*))?\}"
+)
 
 
 class EYConf(Config[D]):
@@ -163,7 +165,10 @@ def _interpolate_environment_variables(text: str) -> str:
     """Substitute supported environment placeholders in raw YAML text."""
 
     def substitute(match: re.Match[str]) -> str:
-        name, fallback = match.groups()
+        if match.group(0) == "$$":
+            return "$"
+
+        name, fallback = match.group("name"), match.group("fallback")
         value = os.environ.get(name)
         if fallback is not None and not value:
             value = fallback
@@ -179,11 +184,7 @@ def _interpolate_environment_variables(text: str) -> str:
                     f"Unable to read file for environment variable {name}"
                 ) from error
 
-            contents = contents.rstrip()
-            if "\n" in contents or "\r" in contents:
-                raise ValueError(
-                    f"File for environment variable {name} must contain at most one line"
-                )
+            contents = contents.strip()
             if not contents:
                 log.warning("File for environment variable %s is empty", name)
             return contents
