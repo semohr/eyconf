@@ -83,6 +83,56 @@ To disable custom tag support, you can pass `enable_custom_tags=False` to `EYCon
 config = EYConf(ConfigSchema, enable_custom_tags=False)
 ```
 
+## YAML Schema Validation
+
+Editors can validate a YAML file as you edit it using a JSON Schema.
+This is not a feature of EYConf, but it's a trick worth knowing.
+
+The example schema below is hosted in the EYConf repository at
+[`docs/examples/app-config.schema.json`](https://raw.githubusercontent.com/semohr/eyconf/main/docs/examples/app-config.schema.json),
+so it is reachable by the editor over the internet.
+This schema requires a `host`, a `port` between 1 and 65535, and an
+`api_key` string, and rejects unknown properties:
+
+```json
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "EYConf application configuration",
+    "type": "object",
+    "properties": {
+        "host": { "type": "string" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "api_key": { "type": "string" }
+    },
+    "required": ["host", "port", "api_key"],
+    "additionalProperties": false
+}
+```
+
+To use it with the [VS Code YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml),
+simply add a schema directive at the top of your YAML file.
+The YAML file is then checked against the remote schema while you edit it:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/semohr/eyconf/main/docs/examples/app-config.schema.json
+host: api.example.com
+port: 8443
+api_key: !env API_KEY
+```
+
+The editor reports errors such as a missing required property, an invalid port,
+or an unrecognized key. The same YAML can still be loaded and validated at
+runtime by EYConf — editor validation is an additional early feedback loop.
+
+If you want to allow the use of the EYConf's custom tags (as outlined in the previous section)
+you need to add them in extension settings:
+
+```json
+{
+    "yaml.customTags": ["!env scalar", "!env:file scalar", "!file scalar"]
+}
+```
+
 ## Without YAML File / Memory Only Validation
 
 Sometimes you might want to create a configuration without creating or loading a YAML file. This is possible by using
