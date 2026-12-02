@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from dataclasses import is_dataclass
 from pathlib import Path
 from typing import (
@@ -34,6 +35,11 @@ D = TypeVar("D", bound="DataclassInstance")
 
 log = logging.getLogger(__name__)
 
+# Placeholder names accept both lowercase and uppercase letters
+_ENV_VAR_PATTERN = re.compile(
+    r"\$\$|\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?::-(?P<fallback>[^}]*))?\}"
+)
+
 
 class EYConf(Config[D]):
     """Configuration class.
@@ -45,11 +51,13 @@ class EYConf(Config[D]):
     """
 
     path: Path
+    enable_env_replace: bool
 
     def __init__(
         self,
         schema: type[D],
         validator: Validator[D] | None = None,
+        enable_env_replace: bool = True,
     ):
         if not is_dataclass(schema) or not isinstance(schema, type):
             raise ValueError(
@@ -57,6 +65,7 @@ class EYConf(Config[D]):
             )
         self.path = self.get_file()
         self._schema = schema
+        self.enable_env_replace = enable_env_replace
 
         # Bootstrap config
         if not self.path.exists():
@@ -144,6 +153,42 @@ class EYConf(Config[D]):
 
         with open(self.path) as file:
             # TODO: Handle scanner errors
-            data = merge_dicts(default_data, yaml.safe_load(file), priority="b")
+            yaml_text = file.read()
+            if self.enable_env_replace:
+                yaml_text = _interpolate_environment_variables(yaml_text)
+            data = merge_dicts(default_data, yaml.safe_load(yaml_text), priority="b")
 
         return data
+
+
+def _interpolate_environment_variables(text: str) -> str:
+    """Substitute supported environment placeholders in raw YAML text."""
+
+    def substitute(match: re.Match[str]) -> str:
+        if match.group(0) == "$$":
+            return "$"
+
+        name, fallback = match.group("name"), match.group("fallback")
+        value = os.environ.get(name)
+        if fallback is not None and not value:
+            value = fallback
+        elif value is None:
+            raise ValueError(f"Environment variable {name} is not set")
+
+        if name.upper().endswith("_FILE"):
+            path = Path(value)
+            try:
+                contents = path.read_text()
+            except (OSError, UnicodeError) as error:
+                raise ValueError(
+                    f"Unable to read file for environment variable {name}"
+                ) from error
+
+            contents = contents.strip()
+            if not contents:
+                log.warning("File for environment variable %s is empty", name)
+            return contents
+
+        return value
+
+    return _ENV_VAR_PATTERN.sub(substitute, text)

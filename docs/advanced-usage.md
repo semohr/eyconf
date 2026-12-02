@@ -23,6 +23,34 @@ config = CustomConfig(ConfigSchema)
 
 {ref}`Why can I not just provide a path to the constructor? <faq:why-can-i-not-just-provide-a-path-to-the-constructor>`
 
+## Environment Variables in YAML
+
+EYConf interpolates supported environment-variable placeholders in the raw YAML text before parsing it:
+
+```yaml
+host: ${APP_HOST}
+port: ${APP_PORT:-8080}
+password: ${APP_PASSWORD_FILE:-/run/secrets/password}
+```
+
+- `${VAR}` requires `VAR` to be set; an empty value is allowed, but raises if `VAR` is not set.
+- `${VAR:-default}` uses the default when `VAR` is unset or empty.
+- `$$` produces a literal `$`; in particular, `$${VAR}` would produce the literal text `${VAR}` without interpolating it.
+- A variable ending in `_FILE` is treated as a path, and the file's text is substituted. Leading and trailing whitespace is stripped.
+
+> [!Note]
+> It is **your responsibility** to make sure the substituted text is valid in its YAML context.
+>
+> This env var substitution is based on simple regex.
+> Consequently, interpolation also applies e.g. inside comments.
+> Substituted values are not escaped or quoted for YAML, and placeholders inside environment values, defaults, or file contents are not interpolated recursively.
+
+To disable environment interpolation, you can pass `enable_env_replace=False` to `EYConf`:
+
+```python
+config = EYConf(ConfigSchema, enable_env_replace=False)
+```
+
 ## Without YAML File / Memory Only Validation
 
 Sometimes you might want to create a configuration without creating or loading a YAML file. This is possible by using
