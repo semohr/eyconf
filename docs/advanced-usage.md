@@ -53,7 +53,8 @@ config = EYConf(ConfigSchema, enable_env_replace=False)
 
 ## YAML Tags
 
-The loader also understands three tags. Their arguments are plain strings: `${...}` is not expanded inside a tag argument.
+We use a custom yaml loader which also supports custom tags. You can use them as an
+alternative to environment variable interpolation. The following tags are supported:
 
 ```yaml
 api_key: !env API_KEY
@@ -61,13 +62,22 @@ token: !env:file API_TOKEN_FILE
 certificate: !file ./certs/server.pem
 ```
 
-`!env NAME` returns the environment variable `NAME` as a string. `!env:file NAME` reads the path stored in `NAME`. `!file PATH` reads `PATH` directly.
+- `!env NAME` returns the environment variable `NAME` as a string.
+- `!env:file NAME_FILE` reads the path stored in `NAME_FILE` and returns the contents of that file as a string.
+- `!file PATH` reads `PATH` directly.
 
 `!env` does not apply the `_FILE` suffix rule. A variable named `TOKEN_FILE` returns its value as-is; use `!env:file TOKEN_FILE` to read the file it points to.
 
-Paths expand `~` and resolve against the current working directory. Files are read as UTF-8 and stripped of surrounding whitespace. A missing variable or unreadable file raises a `yaml.constructor.ConstructorError` with the source location. The loader subclasses `yaml.SafeLoader`, so `!!python/...` tags are rejected.
+> [!Note]
+> Paths expand `~` and resolve against the current working directory. Files are read as
+> UTF-8 and stripped of surrounding whitespace. A missing variable or unreadable file
+> raises a `yaml.constructor.ConstructorError` with the source location.
 
-`!env` returns a string. For typed values, use a `${VAR}` placeholder, which is substituted into the YAML before parsing.
+To disable custom tag support, you can pass `enable_custom_tags=False` to `EYConf`:
+
+```python
+config = EYConf(ConfigSchema, enable_custom_tags=False)
+```
 
 ## Without YAML File / Memory Only Validation
 

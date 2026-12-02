@@ -53,12 +53,14 @@ class EYConf(Config[D]):
 
     path: Path
     enable_env_replace: bool
+    enable_custom_tags: bool
 
     def __init__(
         self,
         schema: type[D],
         validator: Validator[D] | None = None,
         enable_env_replace: bool = True,
+        enable_custom_tags: bool = True,
     ):
         if not is_dataclass(schema) or not isinstance(schema, type):
             raise ValueError(
@@ -67,6 +69,7 @@ class EYConf(Config[D]):
         self.path = self.get_file()
         self._schema = schema
         self.enable_env_replace = enable_env_replace
+        self.enable_custom_tags = enable_custom_tags
 
         # Bootstrap config
         if not self.path.exists():
@@ -157,9 +160,10 @@ class EYConf(Config[D]):
             yaml_text = file.read()
             if self.enable_env_replace:
                 yaml_text = _interpolate_environment_variables(yaml_text)
+            loader = CustomTagLoader if self.enable_custom_tags else yaml.SafeLoader
             data = merge_dicts(
                 default_data,
-                yaml.load(yaml_text, Loader=CustomTagLoader),
+                yaml.load(yaml_text, Loader=loader),
                 priority="b",
             )
 

@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- YAML tags in config files: `!env NAME`, `!env:file NAME`, and `!file PATH`. Exposed through `CustomTagLoader`.
+- YAML tags in config files: `!env NAME`, `!env:file NAME`, and `!file PATH`. Exposed through `CustomTagLoader` and can be disabled with `enable_custom_tags=False`.
 
 ## [0.8.0]
 

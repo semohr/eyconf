@@ -153,6 +153,20 @@ class TestEYConfFile:
         conf = EYConf(Config42, enable_env_replace=enable_env_replace)
         assert conf._data.str_field == "from env"
 
+    def test_custom_tags_can_be_disabled(self, tmp_config_path, monkeypatch):
+        monkeypatch.setenv("CONFIG_TEXT", "from env")
+        tmp_config_path.write_text("int_field: 42\nstr_field: !env CONFIG_TEXT\n")
+
+        with pytest.raises(yaml.YAMLError):
+            EYConf(Config42, enable_custom_tags=False)
+
+    def test_plain_yaml_loads_when_custom_tags_are_disabled(self, tmp_config_path):
+        tmp_config_path.write_text("int_field: 7\nstr_field: plain\n")
+
+        conf = EYConf(Config42, enable_custom_tags=False)
+        assert conf._data.int_field == 7
+        assert conf._data.str_field == "plain"
+
     def test_missing_env_tag_fails_clearly(self, tmp_config_path, monkeypatch):
         monkeypatch.delenv("MISSING_TAG", raising=False)
         tmp_config_path.write_text("int_field: 42\nstr_field: !env MISSING_TAG\n")
