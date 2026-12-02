@@ -4,11 +4,11 @@ import pytest
 import yaml
 from yaml.constructor import ConstructorError
 
-from eyconf.loader import EnvLoader
+from eyconf.loader import CustomTagLoader
 
 
 def load(text: str):
-    return yaml.load(text, Loader=EnvLoader)
+    return yaml.load(text, Loader=CustomTagLoader)
 
 
 def test_env_tag(monkeypatch):

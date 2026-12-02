@@ -18,14 +18,14 @@ from pathlib import Path
 import yaml
 from yaml.constructor import ConstructorError
 
-__all__ = ["EnvLoader"]
+__all__ = ["CustomTagLoader"]
 
 
-class EnvLoader(yaml.SafeLoader):
+class CustomTagLoader(yaml.SafeLoader):
     """Safe YAML loader with ``!env`` and ``!file`` tags."""
 
 
-def _construct(loader: EnvLoader, node: yaml.ScalarNode) -> str:
+def _construct(loader: CustomTagLoader, node: yaml.ScalarNode) -> str:
     """Resolve ``!env``, ``!env:file``, and ``!file``."""
     value = loader.construct_scalar(node).strip()
     if not value:
@@ -55,6 +55,6 @@ def _construct(loader: EnvLoader, node: yaml.ScalarNode) -> str:
         ) from error
 
 
-EnvLoader.add_constructor("!env", _construct)
-EnvLoader.add_constructor("!env:file", _construct)
-EnvLoader.add_constructor("!file", _construct)
+CustomTagLoader.add_constructor("!env", _construct)
+CustomTagLoader.add_constructor("!env:file", _construct)
+CustomTagLoader.add_constructor("!file", _construct)
