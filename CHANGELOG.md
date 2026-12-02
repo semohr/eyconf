@@ -6,11 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Python 3.14 and 3.15 support.
 - Environment variable interpolation in config files: `${VAR}`, `${VAR:-default}`, and `*_FILE` file contents, plus `$$` escaping. Interpolation runs on the raw YAML text before parsing; pass `enable_env_replace=False` to disable it.
 - YAML tags in config files: `!env NAME`, `!env:file NAME`, and `!file PATH`. Exposed through `CustomTagLoader` and can be disabled with `enable_custom_tags=False`.
 
 ### Changed
 
+- Development status raised from Alpha to Beta.
 - Require Python 3.11 or newer. Python 3.10 is no longer supported.
 - Removed the runtime `typing-extensions` dependency. It is now only a test dependency.
 
