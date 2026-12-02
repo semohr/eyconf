@@ -127,6 +127,19 @@ class TestEYConfFile:
         conf.reload()
         assert conf._data.str_field == "second"
 
+    def test_environment_interpolation_can_be_disabled(self, tmp_config_path, monkeypatch):
+        monkeypatch.delenv("MISSING_CONFIG_TEXT", raising=False)
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${MISSING_CONFIG_TEXT} $$"\n'
+        )
+
+        conf = EYConf(Config42, enable_env_replace=False)
+        assert conf._data.str_field == "${MISSING_CONFIG_TEXT} $$"
+
+        tmp_config_path.write_text('int_field: 42\nstr_field: "$${CONFIG_TEXT}"\n')
+        conf.reload()
+        assert conf._data.str_field == "$${CONFIG_TEXT}"
+
     def test_environment_fallbacks_and_empty_values(self, tmp_config_path, monkeypatch):
         monkeypatch.delenv("CONFIG_TEXT", raising=False)
         tmp_config_path.write_text(
@@ -160,7 +173,7 @@ class TestEYConfFile:
         tmp_config_path.write_text(
             'int_field: 42\nstr_field: "${CONFIG_SECRET_FILE}"\n'
         )
-        assert EYConf(Config42)._data.str_field == "  secret value"
+        assert EYConf(Config42)._data.str_field == "secret value"
 
         monkeypatch.setenv("OTHER_TEXT", "expanded")
         secret_file.write_text("${OTHER_TEXT}\n")
@@ -187,11 +200,8 @@ class TestEYConfFile:
             assert EYConf(Config42)._data.str_field == ""
         assert "is empty" in caplog.text
 
-        secret_file.write_text("secret contents\nsecond line\n")
-        with pytest.raises(ValueError, match="must contain at most one line") as error:
-            EYConf(Config42)
-        assert "secret contents" not in str(error.value)
-        assert "second line" not in str(error.value)
+        secret_file.write_text("  secret contents\nsecond line  \n")
+        assert EYConf(Config42)._data.str_field == "secret contents second line"
 
     def test_unset_file_variable_fails_clearly(self, tmp_config_path, monkeypatch):
         monkeypatch.delenv("MISSING_SECRET_FILE", raising=False)
@@ -216,6 +226,18 @@ class TestEYConfFile:
             'int_field: 42\nstr_field: "${CONFIG_TEXT}"\n'
         )
         assert EYConf(Config42)._data.str_field == "${OTHER_TEXT}"
+
+    def test_dollar_escaping(self, tmp_config_path, monkeypatch):
+        monkeypatch.setenv("CONFIG_TEXT", "expanded")
+
+        tmp_config_path.write_text('int_field: 42\nstr_field: "$$"\n')
+        assert EYConf(Config42)._data.str_field == "$"
+
+        tmp_config_path.write_text('int_field: 42\nstr_field: "$${CONFIG_TEXT}"\n')
+        assert EYConf(Config42)._data.str_field == "${CONFIG_TEXT}"
+
+        tmp_config_path.write_text('int_field: 42\nstr_field: "$$${CONFIG_TEXT}"\n')
+        assert EYConf(Config42)._data.str_field == "$expanded"
 
     def test_interpolation_in_nested_yaml(self, tmp_config_path, monkeypatch):
         monkeypatch.setenv("NESTED_VALUE", "interpolated")
