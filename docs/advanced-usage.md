@@ -25,7 +25,8 @@ config = CustomConfig(ConfigSchema)
 
 ## Environment Variables in YAML
 
-EYConf interpolates supported environment-variable placeholders in the raw YAML text before parsing it:
+EYConf interpolates supported environment-variable placeholders in the raw YAML text before parsing it.
+The syntax is _loosely_ inspired by docker compose.
 
 ```yaml
 host: ${APP_HOST}
@@ -53,18 +54,21 @@ config = EYConf(ConfigSchema, enable_env_replace=False)
 
 ## YAML Tags
 
-We use a custom yaml loader which also supports custom tags. You can use them as an
-alternative to environment variable interpolation. The following tags are supported:
+We use a custom yaml loader which also supports custom tags.
+You can use them as an alternative to the regex-based environment interpolation above.
+The advantage of using tags is that they work with schema validation, e.g. as live previews in some editors like [VS Code](https://github.com/redhat-developer/vscode-yaml/blob/main/README.md#associating-schemas).
+
+The following tags are supported:
 
 ```yaml
 api_key: !env API_KEY
 token: !env:file API_TOKEN_FILE
-certificate: !file ./certs/server.pem
+certificate: !file /path/to/cert.pem
 ```
 
-- `!env NAME` returns the environment variable `NAME` as a string.
-- `!env:file NAME_FILE` reads the path stored in `NAME_FILE` and returns the contents of that file as a string.
-- `!file PATH` reads `PATH` directly.
+- `!env API_KEY` returns the environment variable `API_KEY` as a string.
+- `!env:file API_TOKEN_FILE` reads the path stored in `API_TOKEN_FILE` and returns the contents of that file as a string.
+- `!file /path/to/cert.pem` reads the content directly from the specified file.
 
 `!env` does not apply the `_FILE` suffix rule. A variable named `TOKEN_FILE` returns its value as-is; use `!env:file TOKEN_FILE` to read the file it points to.
 
