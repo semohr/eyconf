@@ -103,7 +103,7 @@ class JsonSchemaValidator(Validator[D]):
             log.error("Validation errors in configuration data!")
             log.debug(f"Data: {json.dumps(data, indent=2)}")
             log.debug(f"Schema: {json.dumps(schema, indent=2)}")
-            raise ConfigurationError.from_validation_errors(errors) from errors[0]
+            raise ConfigurationError.from_jsonschema_errors(errors) from errors[0]
 
     def _allow_none_in_schema(
         self,

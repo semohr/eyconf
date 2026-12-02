@@ -2,9 +2,36 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
+
 from jsonschema import ValidationError
 
 from eyconf.validation import ConfigurationError, MultiConfigurationError
+
+
+def test_import_without_backends():
+    """Exceptions must import without optional validation backends."""
+    code = """
+import builtins
+
+_real_import = builtins.__import__
+
+def _blocked_import(name, *args, **kwargs):
+    if name.split(".")[0] in {"pydantic", "jsonschema"}:
+        raise ImportError(f"blocked {name}")
+    return _real_import(name, *args, **kwargs)
+
+builtins.__import__ = _blocked_import
+
+from eyconf.validation import ConfigurationError
+import typing
+
+assert str(ConfigurationError("boom")) == "boom"
+assert typing.get_type_hints(ConfigurationError.from_pydantic_errors)
+assert typing.get_type_hints(ConfigurationError.from_jsonschema_errors)
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
 
 
 class TestConfigurationError:
@@ -23,7 +50,7 @@ class TestConfigurationError:
     def test_single_validation_error(self):
         original = ValidationError("Bad value", path=["api", "port"])
 
-        error = ConfigurationError.from_validation_errors(original)
+        error = ConfigurationError.from_jsonschema_errors(original)
 
         assert not isinstance(error, MultiConfigurationError)
         assert error.message == "Bad value"
@@ -32,7 +59,7 @@ class TestConfigurationError:
     def test_single_item_list_returns_single_error(self):
         original = ValidationError("Bad value", path=["api", "port"])
 
-        error = ConfigurationError.from_validation_errors([original])
+        error = ConfigurationError.from_jsonschema_errors([original])
 
         assert not isinstance(error, MultiConfigurationError)
         assert error.section == "api.port"
@@ -43,7 +70,7 @@ class TestConfigurationError:
             ValidationError("Missing value", path=["db"]),
         ]
 
-        error = ConfigurationError.from_validation_errors(originals)
+        error = ConfigurationError.from_jsonschema_errors(originals)
 
         assert isinstance(error, MultiConfigurationError)
         assert [e.message for e in error] == ["Bad value", "Missing value"]

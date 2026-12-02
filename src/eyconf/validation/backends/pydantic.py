@@ -12,7 +12,7 @@ from pydantic_core import core_schema
 from eyconf.asdict import asdict_with_aliases
 from eyconf.decorators import marked_as_allow_additional
 from eyconf.type_utils import iter_dataclass_type
-from eyconf.validation.exceptions import ConfigurationError, MultiConfigurationError
+from eyconf.validation.exceptions import ConfigurationError
 
 from .interface import D, JsonSchema, Validator
 
@@ -140,7 +140,7 @@ class PydanticValidator(Validator[D]):
         try:
             adapter.validate_python(payload)
         except ValidationError as e:
-            raise to_ConfigurationError(e)
+            raise ConfigurationError.from_pydantic_errors(e) from e
 
     def validate_and_construct(self, data: D | dict[str, Any], schema: type[D]) -> D:
         """Validate and construct a dataclass instance from raw data.
@@ -171,7 +171,7 @@ class PydanticValidator(Validator[D]):
         try:
             return adapter.validate_python(data)
         except ValidationError as e:
-            raise to_ConfigurationError(e)
+            raise ConfigurationError.from_pydantic_errors(e) from e
 
 
 class CustomGenerateJsonSchema(GenerateJsonSchema):
@@ -267,62 +267,3 @@ class CustomGenerateJsonSchema(GenerateJsonSchema):
                     "Literal bytes values cannot be consistently represented."
                 )
         return super().literal_schema(schema)
-
-
-def to_ConfigurationError(
-    error: ValidationError | list[ValidationError],
-) -> ConfigurationError | MultiConfigurationError:
-    """Convert Pydantic validation errors into domain configuration errors.
-
-    Maps Pydantic's :class:`pydantic.ValidationError` (or a list of them)
-    into the project's :class:`ConfigurationError` or
-    :class:`MultiConfigurationError` for consistent error handling.
-
-    Each Pydantic error's ``loc`` tuple is joined with ``.`` to form the
-    :attr:`ConfigurationError.section`, and its ``msg`` becomes the message.
-
-    Parameters
-    ----------
-    error : ValidationError | list[ValidationError]
-        One or more Pydantic validation errors to convert.
-
-    Returns
-    -------
-    ConfigurationError | MultiConfigurationError
-        A single :class:`ConfigurationError` when there is only one underlying
-        error, or a :class:`MultiConfigurationError` wrapping multiple errors.
-    """
-    # Flatten all errors into a single list of Pydantic error dicts
-    raw_errors: list[Any] = []
-    if isinstance(error, list):
-        for e in error:
-            raw_errors.extend(e.errors())
-    else:
-        raw_errors = error.errors()
-
-    # Convert each to a ConfigurationError, mapping Pydantic error types
-    # to user-friendly messages that match the JsonSchema backend style.
-    _MESSAGE_TEMPLATES: dict[str, str] = {
-        "unexpected_keyword_argument": "Additional properties are not allowed ('{field}' was unexpected)",
-        "missing": "'{field}' is a required property",
-    }
-    config_errors: list[ConfigurationError] = []
-    for e in raw_errors:
-        loc = [str(p) for p in e["loc"]]
-        path = ".".join(loc)
-        field = loc[-1] if loc else ""
-        parent_path = ".".join(loc[:-1])
-        template = _MESSAGE_TEMPLATES.get(e["type"])
-        if template is not None:
-            msg = template.format(field=field)
-            # These messages already name the field; use the parent path so
-            # callers still get the enclosing section.
-            section = parent_path or None
-        else:
-            msg = e["msg"]
-            section = path if path else None
-        config_errors.append(ConfigurationError(msg, section))
-
-    if len(config_errors) == 1:
-        return config_errors[0]
-    return MultiConfigurationError(config_errors)
