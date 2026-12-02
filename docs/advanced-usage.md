@@ -33,9 +33,23 @@ port: ${APP_PORT:-8080}
 password: ${APP_PASSWORD_FILE:-/run/secrets/password}
 ```
 
-`${VAR}` requires `VAR` to be set; an explicitly empty value is allowed. `${VAR:-default}` uses the default when `VAR` is unset or empty. A variable ending in `_FILE` is treated as a path, and the file's text is substituted. `_FILE` values may contain one line/value; trailing whitespace is stripped, while leading and internal whitespace is preserved. Newlines within the value are rejected. An empty file logs a warning and substitutes an empty value. Missing variables, unreadable files, and multiline files raise errors.
+- `${VAR}` requires `VAR` to be set; an empty value is allowed, but raises if `VAR` is not set.
+- `${VAR:-default}` uses the default when `VAR` is unset or empty.
+- `$$` produces a literal `$`; in particular, `$${VAR}` would produce the literal text `${VAR}` without interpolating it.
+- A variable ending in `_FILE` is treated as a path, and the file's text is substituted. Leading and trailing whitespace is stripped.
 
-Interpolation also applies inside comments. Substituted values are not escaped or quoted for YAML, and placeholders inside environment values, defaults, or file contents are not interpolated recursively. Ensure that each value is valid in its YAML context.
+> [!Note]
+> It is **your responsibility** to make sure the substituted text is valid in its YAML context.
+>
+> This env var substitution is based on simple regex.
+> Consequently, interpolation also applies e.g. inside comments.
+> Substituted values are not escaped or quoted for YAML, and placeholders inside environment values, defaults, or file contents are not interpolated recursively.
+
+To disable environment interpolation, you can pass `enable_env_replace=False` to `EYConf`:
+
+```python
+config = EYConf(ConfigSchema, enable_env_replace=False)
+```
 
 ## Without YAML File / Memory Only Validation
 
