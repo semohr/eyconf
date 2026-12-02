@@ -140,50 +140,68 @@ class TestEYConfFile:
         conf.reload()
         assert conf._data.str_field == "$${CONFIG_TEXT}"
 
-    def test_environment_fallbacks_and_empty_values(self, tmp_config_path, monkeypatch):
-        monkeypatch.delenv("CONFIG_TEXT", raising=False)
-        tmp_config_path.write_text(
-            'int_field: 42\nstr_field: "${CONFIG_TEXT:-fallback}"\n'
-        )
-        assert EYConf(Config42)._data.str_field == "fallback"
+    @pytest.mark.parametrize(
+        ("env_value", "placeholder", "expected"),
+        [
+            (None, "${CONFIG_TEXT:-fallback}", "fallback"),
+            ("", "${CONFIG_TEXT:-fallback}", "fallback"),
+            ("", "${CONFIG_TEXT}", ""),
+            ("present", "${CONFIG_TEXT:-fallback}", "present"),
+        ],
+        ids=("unset-default", "empty-default", "empty-value", "set-value"),
+    )
+    def test_environment_fallbacks_and_empty_values(
+        self, tmp_config_path, monkeypatch, env_value, placeholder, expected
+    ):
+        if env_value is None:
+            monkeypatch.delenv("CONFIG_TEXT", raising=False)
+        else:
+            monkeypatch.setenv("CONFIG_TEXT", env_value)
 
-        monkeypatch.setenv("CONFIG_TEXT", "")
-        assert EYConf(Config42)._data.str_field == "fallback"
-        tmp_config_path.write_text('int_field: 42\nstr_field: "${CONFIG_TEXT}"\n')
-        assert EYConf(Config42)._data.str_field == ""
-
-        monkeypatch.setenv("CONFIG_TEXT", "present")
         tmp_config_path.write_text(
-            'int_field: 42\nstr_field: "${CONFIG_TEXT:-fallback}"\n'
+            f'int_field: 42\nstr_field: "{placeholder}"\n'
         )
-        assert EYConf(Config42)._data.str_field == "present"
+        assert EYConf(Config42)._data.str_field == expected
 
-    def test_unset_environment_variable_fails_clearly(self, tmp_config_path, monkeypatch):
-        monkeypatch.delenv("MISSING_CONFIG_TEXT", raising=False)
-        tmp_config_path.write_text(
-            'int_field: 42\nstr_field: "${MISSING_CONFIG_TEXT}"\n'
-        )
-        with pytest.raises(ValueError, match="Environment variable MISSING_CONFIG_TEXT is not set"):
+    @pytest.mark.parametrize(
+        ("yaml_line", "variable"),
+        [
+            ('str_field: "${MISSING_CONFIG_TEXT}"', "MISSING_CONFIG_TEXT"),
+            ("str_field: value # ${MISSING_COMMENT_VALUE}", "MISSING_COMMENT_VALUE"),
+        ],
+        ids=("value", "comment"),
+    )
+    def test_unset_environment_variable_fails_clearly(
+        self, tmp_config_path, monkeypatch, yaml_line, variable
+    ):
+        monkeypatch.delenv(variable, raising=False)
+        tmp_config_path.write_text(f"int_field: 42\n{yaml_line}\n")
+        with pytest.raises(
+            ValueError, match=f"Environment variable {variable} is not set"
+        ):
             EYConf(Config42)
 
-    def test_file_backed_environment_value(self, tmp_config_path, monkeypatch, tmp_path):
+    @pytest.mark.parametrize(
+        ("variable", "file_contents", "expected"),
+        [
+            ("CONFIG_SECRET_FILE", "  secret value  \r\n\n", "secret value"),
+            ("config_secret_file", "secret value\n", "secret value"),
+            ("CONFIG_SECRET_FILE", "${OTHER_TEXT}\n", "${OTHER_TEXT}"),
+        ],
+        ids=("trim-whitespace", "lowercase-name", "no-recursive-expansion"),
+    )
+    def test_file_backed_environment_value(
+        self, tmp_config_path, monkeypatch, tmp_path, variable, file_contents, expected
+    ):
         secret_file = tmp_path / "secret"
-        secret_file.write_text("  secret value  \r\n\n")
-        monkeypatch.setenv("CONFIG_SECRET_FILE", str(secret_file))
-        tmp_config_path.write_text(
-            'int_field: 42\nstr_field: "${CONFIG_SECRET_FILE}"\n'
-        )
-        assert EYConf(Config42)._data.str_field == "secret value"
-
+        secret_file.write_text(file_contents)
+        monkeypatch.setenv(variable, str(secret_file))
         monkeypatch.setenv("OTHER_TEXT", "expanded")
-        secret_file.write_text("${OTHER_TEXT}\n")
-        assert EYConf(Config42)._data.str_field == "${OTHER_TEXT}"
-
-        monkeypatch.setenv("config_secret_file", str(secret_file))
+        placeholder = "${" + variable + "}"
         tmp_config_path.write_text(
-            'int_field: 42\nstr_field: "${config_secret_file}"\n'
+            f'int_field: 42\nstr_field: "{placeholder}"\n'
         )
-        assert EYConf(Config42)._data.str_field == "${OTHER_TEXT}"
+        assert EYConf(Config42)._data.str_field == expected
 
     def test_file_backed_fallback_empty_and_multiline(
         self, tmp_config_path, monkeypatch, tmp_path, caplog
@@ -211,14 +229,6 @@ class TestEYConfFile:
         with pytest.raises(ValueError, match="MISSING_SECRET_FILE is not set"):
             EYConf(Config42)
 
-    def test_interpolation_in_comments(self, tmp_config_path, monkeypatch):
-        monkeypatch.delenv("MISSING_COMMENT_VALUE", raising=False)
-        tmp_config_path.write_text(
-            "int_field: 42\nstr_field: value # ${MISSING_COMMENT_VALUE}\n"
-        )
-        with pytest.raises(ValueError, match="MISSING_COMMENT_VALUE is not set"):
-            EYConf(Config42)
-
     def test_environment_interpolation_is_not_recursive(self, tmp_config_path, monkeypatch):
         monkeypatch.setenv("CONFIG_TEXT", "${OTHER_TEXT}")
         monkeypatch.setenv("OTHER_TEXT", "expanded")
@@ -227,17 +237,23 @@ class TestEYConfFile:
         )
         assert EYConf(Config42)._data.str_field == "${OTHER_TEXT}"
 
-    def test_dollar_escaping(self, tmp_config_path, monkeypatch):
+    @pytest.mark.parametrize(
+        ("expression", "expected"),
+        [
+            ("$$", "$"),
+            ("$${CONFIG_TEXT}", "${CONFIG_TEXT}"),
+            ("$$${CONFIG_TEXT}", "$expanded"),
+        ],
+        ids=("escaped-dollar", "escaped-placeholder", "escaped-dollar-before-placeholder"),
+    )
+    def test_dollar_escaping(
+        self, tmp_config_path, monkeypatch, expression, expected
+    ):
         monkeypatch.setenv("CONFIG_TEXT", "expanded")
-
-        tmp_config_path.write_text('int_field: 42\nstr_field: "$$"\n')
-        assert EYConf(Config42)._data.str_field == "$"
-
-        tmp_config_path.write_text('int_field: 42\nstr_field: "$${CONFIG_TEXT}"\n')
-        assert EYConf(Config42)._data.str_field == "${CONFIG_TEXT}"
-
-        tmp_config_path.write_text('int_field: 42\nstr_field: "$$${CONFIG_TEXT}"\n')
-        assert EYConf(Config42)._data.str_field == "$expanded"
+        tmp_config_path.write_text(
+            f'int_field: 42\nstr_field: "{expression}"\n'
+        )
+        assert EYConf(Config42)._data.str_field == expected
 
     def test_interpolation_in_nested_yaml(self, tmp_config_path, monkeypatch):
         monkeypatch.setenv("NESTED_VALUE", "interpolated")
