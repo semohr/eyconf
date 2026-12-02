@@ -39,12 +39,13 @@ password: ${APP_PASSWORD_FILE:-/run/secrets/password}
 - `$$` produces a literal `$`; in particular, `$${VAR}` would produce the literal text `${VAR}` without interpolating it.
 - A variable ending in `_FILE` is treated as a path, and the file's text is substituted. Leading and trailing whitespace is stripped.
 
-> [!Note]
-> It is **your responsibility** to make sure the substituted text is valid in its YAML context.
->
-> This env var substitution is based on simple regex.
-> Consequently, interpolation also applies e.g. inside comments.
-> Substituted values are not escaped or quoted for YAML, and placeholders inside environment values, defaults, or file contents are not interpolated recursively.
+:::{admonition} Note
+It is **your responsibility** to make sure the substituted text is valid in its YAML context.
+
+This env var substitution is based on simple regex.
+Consequently, interpolation also applies e.g. inside comments.
+Substituted values are not escaped or quoted for YAML, and placeholders inside environment values, defaults, or file contents are not interpolated recursively.
+:::
 
 To disable environment interpolation, you can pass `enable_env_replace=False` to `EYConf`:
 
@@ -72,10 +73,11 @@ certificate: !file /path/to/cert.pem
 
 `!env` does not apply the `_FILE` suffix rule. A variable named `TOKEN_FILE` returns its value as-is; use `!env:file TOKEN_FILE` to read the file it points to.
 
-> [!Note]
-> Paths expand `~` and resolve against the current working directory. Files are read as
-> UTF-8 and stripped of surrounding whitespace. A missing variable or unreadable file
-> raises a `yaml.constructor.ConstructorError` with the source location.
+:::{admonition} Note
+Paths expand `~` and resolve against the current working directory. Files are read as
+UTF-8 and stripped of surrounding whitespace. A missing variable or unreadable file
+raises a `yaml.constructor.ConstructorError` with the source location.
+:::
 
 To disable custom tag support, you can pass `enable_custom_tags=False` to `EYConf`:
 
@@ -96,16 +98,16 @@ This schema requires a `host`, a `port` between 1 and 65535, and an
 
 ```json
 {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "EYConf application configuration",
-    "type": "object",
-    "properties": {
-        "host": { "type": "string" },
-        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-        "api_key": { "type": "string" }
-    },
-    "required": ["host", "port", "api_key"],
-    "additionalProperties": false
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EYConf application configuration",
+  "type": "object",
+  "properties": {
+    "host": { "type": "string" },
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "api_key": { "type": "string" }
+  },
+  "required": ["host", "port", "api_key"],
+  "additionalProperties": false
 }
 ```
 
@@ -129,7 +131,7 @@ you need to add them in extension settings:
 
 ```json
 {
-    "yaml.customTags": ["!env scalar", "!env:file scalar", "!file scalar"]
+  "yaml.customTags": ["!env scalar", "!env:file scalar", "!file scalar"]
 }
 ```
 
