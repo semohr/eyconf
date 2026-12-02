@@ -9,6 +9,7 @@ from typing import (
     Any,
     ClassVar,
     Literal,
+    NotRequired,
     Union,
     cast,
     get_args,
@@ -19,7 +20,6 @@ from typing import (
 from typing import Sequence as TypingSequence  # noqa: UP035  # noqa: UP035
 
 from jsonschema import Draft202012Validator, ValidationError
-from typing_extensions import NotRequired
 
 from eyconf.asdict import asdict_with_aliases
 from eyconf.constants import primitive_type_mapping

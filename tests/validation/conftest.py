@@ -18,7 +18,8 @@ import pytest
 
 # TODO: switch back to `typing.TypedDict` once Pydantic accepts it on all
 # supported Python versions (currently required for dynamic TypedDict creation).
-from typing_extensions import NotRequired, TypedDict
+from typing_extensions import TypedDict
+from typing import NotRequired
 
 
 # ------------------------- Shared Dataclass Schemas ------------------------- #
