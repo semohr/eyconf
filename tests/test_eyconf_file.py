@@ -219,6 +219,29 @@ class TestEYConfFile:
         secret_file.write_text("  secret contents\nsecond line  \n")
         assert EYConf(Config42)._data.str_field == "secret contents second line"
 
+    @pytest.mark.parametrize(
+        "file_contents",
+        [None, b"\xff"],
+        ids=("missing-file", "invalid-encoding"),
+    )
+    def test_file_backed_read_errors(
+        self, tmp_config_path, monkeypatch, tmp_path, file_contents
+    ):
+        secret_file = tmp_path / "secret"
+        if file_contents is not None:
+            secret_file.write_bytes(file_contents)
+        monkeypatch.setenv("CONFIG_SECRET_FILE", str(secret_file))
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${CONFIG_SECRET_FILE}"\n'
+        )
+
+        with pytest.raises(
+            ValueError,
+            match="Unable to read file for environment variable CONFIG_SECRET_FILE",
+        ) as error:
+            EYConf(Config42)
+        assert str(secret_file) not in str(error.value)
+
     def test_unset_file_variable_fails_clearly(self, tmp_config_path, monkeypatch):
         monkeypatch.delenv("MISSING_SECRET_FILE", raising=False)
         tmp_config_path.write_text(
