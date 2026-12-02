@@ -9,6 +9,7 @@
 
     eyconf.config
     eyconf.generate_yaml
+    eyconf.loader
     eyconf.validation
 
 ```

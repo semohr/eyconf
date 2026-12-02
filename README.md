@@ -31,6 +31,7 @@
 - **Type-Safe Access**: Access nested configuration values with full IDE support and runtime type checking
 - **Validation First**: Catch configuration errors early with detailed, human-readable validation messages
 - **Zero Boilerplate**: No manual YAML parsing, no dictionary access - just clean attribute access to your configuration
+- **YAML Tag Support**: Load values with `!env`, `!env:file`, and `!file` tags
 
 <!-- end features -->
 

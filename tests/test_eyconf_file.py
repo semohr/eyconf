@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import pytest
+import yaml
 
 from eyconf import EYConf
 
@@ -141,6 +142,56 @@ class TestEYConfFile:
         tmp_config_path.write_text('int_field: 42\nstr_field: "$${CONFIG_TEXT}"\n')
         conf.reload()
         assert conf._data.str_field == "$${CONFIG_TEXT}"
+
+    @pytest.mark.parametrize(
+        "enable_env_replace", [True, False], ids=["enabled", "disabled"]
+    )
+    def test_env_tag(self, tmp_config_path, monkeypatch, enable_env_replace):
+        monkeypatch.setenv("CONFIG_TEXT", "from env")
+        tmp_config_path.write_text("int_field: 42\nstr_field: !env CONFIG_TEXT\n")
+
+        conf = EYConf(Config42, enable_env_replace=enable_env_replace)
+        assert conf._data.str_field == "from env"
+
+    def test_custom_tags_can_be_disabled(self, tmp_config_path, monkeypatch):
+        monkeypatch.setenv("CONFIG_TEXT", "from env")
+        tmp_config_path.write_text("int_field: 42\nstr_field: !env CONFIG_TEXT\n")
+
+        with pytest.raises(yaml.YAMLError):
+            EYConf(Config42, enable_custom_tags=False)
+
+    def test_plain_yaml_loads_when_custom_tags_are_disabled(self, tmp_config_path):
+        tmp_config_path.write_text("int_field: 7\nstr_field: plain\n")
+
+        conf = EYConf(Config42, enable_custom_tags=False)
+        assert conf._data.int_field == 7
+        assert conf._data.str_field == "plain"
+
+    def test_missing_env_tag_fails_clearly(self, tmp_config_path, monkeypatch):
+        monkeypatch.delenv("MISSING_TAG", raising=False)
+        tmp_config_path.write_text("int_field: 42\nstr_field: !env MISSING_TAG\n")
+
+        with pytest.raises(
+            yaml.YAMLError, match="Environment variable MISSING_TAG is not set"
+        ):
+            EYConf(Config42)
+
+    def test_env_file_tag(self, tmp_config_path, monkeypatch, tmp_path):
+        secret = tmp_path / "secret"
+        secret.write_text("secret value\n")
+        monkeypatch.setenv("CONFIG_SECRET_FILE", str(secret))
+        tmp_config_path.write_text(
+            "int_field: 42\nstr_field: !env:file CONFIG_SECRET_FILE\n"
+        )
+
+        assert EYConf(Config42)._data.str_field == "secret value"
+
+    def test_file_tag_multiline(self, tmp_config_path, tmp_path):
+        message = tmp_path / "message.txt"
+        message.write_text("line one\nline two\n")
+        tmp_config_path.write_text(f"int_field: 42\nstr_field: !file {message}\n")
+
+        assert EYConf(Config42)._data.str_field == "line one\nline two"
 
     @pytest.mark.parametrize(
         ("env_value", "placeholder", "expected"),
