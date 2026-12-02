@@ -21,6 +21,16 @@ class Config42:
     str_field: str = field(default="FortyTwo!")
 
 
+@dataclass
+class NestedConfig:
+    value: str = "default"
+
+
+@dataclass
+class ConfigWithNestedValue:
+    nested: NestedConfig = field(default_factory=NestedConfig)
+
+
 class TestEYConfFile:
     """Tests the default EYConf configuration file handling."""
 
@@ -104,3 +114,111 @@ class TestEYConfFile:
             f.write("int_field: 5\n")  # omit str_field to use default
         conf = EYConf(Config42)
         conf._data.str_field = "FortyTwo!"
+
+    def test_environment_interpolation_and_reload(self, tmp_config_path, monkeypatch):
+        monkeypatch.setenv("CONFIG_TEXT", "first")
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${CONFIG_TEXT}" # ${CONFIG_TEXT}\n'
+        )
+        conf = EYConf(Config42)
+        assert conf._data.str_field == "first"
+
+        monkeypatch.setenv("CONFIG_TEXT", "second")
+        conf.reload()
+        assert conf._data.str_field == "second"
+
+    def test_environment_fallbacks_and_empty_values(self, tmp_config_path, monkeypatch):
+        monkeypatch.delenv("CONFIG_TEXT", raising=False)
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${CONFIG_TEXT:-fallback}"\n'
+        )
+        assert EYConf(Config42)._data.str_field == "fallback"
+
+        monkeypatch.setenv("CONFIG_TEXT", "")
+        assert EYConf(Config42)._data.str_field == "fallback"
+        tmp_config_path.write_text('int_field: 42\nstr_field: "${CONFIG_TEXT}"\n')
+        assert EYConf(Config42)._data.str_field == ""
+
+        monkeypatch.setenv("CONFIG_TEXT", "present")
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${CONFIG_TEXT:-fallback}"\n'
+        )
+        assert EYConf(Config42)._data.str_field == "present"
+
+    def test_unset_environment_variable_fails_clearly(self, tmp_config_path, monkeypatch):
+        monkeypatch.delenv("MISSING_CONFIG_TEXT", raising=False)
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${MISSING_CONFIG_TEXT}"\n'
+        )
+        with pytest.raises(ValueError, match="Environment variable MISSING_CONFIG_TEXT is not set"):
+            EYConf(Config42)
+
+    def test_file_backed_environment_value(self, tmp_config_path, monkeypatch, tmp_path):
+        secret_file = tmp_path / "secret"
+        secret_file.write_text("  secret value  \r\n\n")
+        monkeypatch.setenv("CONFIG_SECRET_FILE", str(secret_file))
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${CONFIG_SECRET_FILE}"\n'
+        )
+        assert EYConf(Config42)._data.str_field == "  secret value"
+
+        monkeypatch.setenv("OTHER_TEXT", "expanded")
+        secret_file.write_text("${OTHER_TEXT}\n")
+        assert EYConf(Config42)._data.str_field == "${OTHER_TEXT}"
+
+        monkeypatch.setenv("config_secret_file", str(secret_file))
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${config_secret_file}"\n'
+        )
+        assert EYConf(Config42)._data.str_field == "${OTHER_TEXT}"
+
+    def test_file_backed_fallback_empty_and_multiline(
+        self, tmp_config_path, monkeypatch, tmp_path, caplog
+    ):
+        secret_file = tmp_path / "secret"
+        monkeypatch.setenv("CONFIG_SECRET_FILE", "")
+        secret_file.write_text("")
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${CONFIG_SECRET_FILE:-'
+            + str(secret_file)
+            + '}"\n'
+        )
+        with caplog.at_level("WARNING"):
+            assert EYConf(Config42)._data.str_field == ""
+        assert "is empty" in caplog.text
+
+        secret_file.write_text("secret contents\nsecond line\n")
+        with pytest.raises(ValueError, match="must contain at most one line") as error:
+            EYConf(Config42)
+        assert "secret contents" not in str(error.value)
+        assert "second line" not in str(error.value)
+
+    def test_unset_file_variable_fails_clearly(self, tmp_config_path, monkeypatch):
+        monkeypatch.delenv("MISSING_SECRET_FILE", raising=False)
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${MISSING_SECRET_FILE}"\n'
+        )
+        with pytest.raises(ValueError, match="MISSING_SECRET_FILE is not set"):
+            EYConf(Config42)
+
+    def test_interpolation_in_comments(self, tmp_config_path, monkeypatch):
+        monkeypatch.delenv("MISSING_COMMENT_VALUE", raising=False)
+        tmp_config_path.write_text(
+            "int_field: 42\nstr_field: value # ${MISSING_COMMENT_VALUE}\n"
+        )
+        with pytest.raises(ValueError, match="MISSING_COMMENT_VALUE is not set"):
+            EYConf(Config42)
+
+    def test_environment_interpolation_is_not_recursive(self, tmp_config_path, monkeypatch):
+        monkeypatch.setenv("CONFIG_TEXT", "${OTHER_TEXT}")
+        monkeypatch.setenv("OTHER_TEXT", "expanded")
+        tmp_config_path.write_text(
+            'int_field: 42\nstr_field: "${CONFIG_TEXT}"\n'
+        )
+        assert EYConf(Config42)._data.str_field == "${OTHER_TEXT}"
+
+    def test_interpolation_in_nested_yaml(self, tmp_config_path, monkeypatch):
+        monkeypatch.setenv("NESTED_VALUE", "interpolated")
+        tmp_config_path.write_text('nested:\n  value: "${NESTED_VALUE}"\n')
+        conf = EYConf(ConfigWithNestedValue)
+        assert conf._data.nested.value == "interpolated"
