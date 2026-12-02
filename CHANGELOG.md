@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file.
 - Development status raised from Alpha to Beta.
 - Require Python 3.11 or newer. Python 3.10 is no longer supported.
 - Removed the runtime `typing-extensions` dependency. It is now only a test dependency.
+- Improved validation errors: `MultiConfigurationError` now subclasses `ConfigurationError`, formats errors as a numbered list, and supports iteration and indexing.
+- Field paths (`ConfigurationError.section`) are now consistent across the jsonschema and Pydantic backends.
 
 ## [0.8.0]
 

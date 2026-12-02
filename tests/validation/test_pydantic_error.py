@@ -57,7 +57,7 @@ class NestedOuter:
 
 
 class TestToConfigurationError:
-    """Test :func:`to_ConfigurationError` with Pydantic validation errors."""
+    """Test :func:`to_ConfigurationError`."""
 
     # -- Single error -------------------------------------------------------
 
@@ -95,6 +95,15 @@ class TestToConfigurationError:
 
         assert isinstance(result, ConfigurationError)
         assert result.section == "inner.x"
+
+    def test_missing_nested_field_uses_parent_section(self):
+        """Missing fields keep their enclosing section."""
+        error = _validation_error(NestedOuter, {"name": "ok", "inner": {}})
+        result = to_ConfigurationError(error)
+
+        assert isinstance(result, ConfigurationError)
+        assert result.section == "inner"
+        assert "'x' is a required property" in result.message
 
     # -- Multiple errors ----------------------------------------------------
 
