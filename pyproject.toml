@@ -7,14 +7,13 @@ name = "eyconf"
 version = "0.8.0"
 description = "Easy Yaml based Configuration for Python"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 classifiers = [
     # Maturety of the project
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     # Specify the Python versions we support.
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -66,7 +65,7 @@ include = ["/src/**/*.py", "/tests", "/src/eyconf/py.typed"]
 
 [tool.ruff]
 include = ["pyproject.toml", "src/**/*.py", "tests/**/*.py"]
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["I", "D", "F", "UP"]
