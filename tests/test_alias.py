@@ -8,9 +8,7 @@ import pytest
 from eyconf import Config, ConfigExtra
 from eyconf.asdict import asdict_with_aliases
 from eyconf.decorators import allow_additional, dict_access
-from eyconf.validation import (
-    MultiConfigurationError,
-)
+from eyconf.validation import ConfigurationError
 
 T = TypeVar("T", bound=Any)
 
@@ -88,7 +86,7 @@ class TestAlias:
         validator.validate(config, schema=AliasConfig)
         validator.validate(asdict_with_aliases(config), schema=AliasConfig)
 
-        with pytest.raises(MultiConfigurationError):
+        with pytest.raises(ConfigurationError):
             # using the dataclasses native asdict
             # will not do our alias mapping so it should fail
             validator.validate(asdict(config), schema=AliasConfig)
@@ -98,7 +96,7 @@ class TestAlias:
 
         config.foo = "bar"  # type: ignore
 
-        with pytest.raises(MultiConfigurationError):
+        with pytest.raises(ConfigurationError):
             # By default, no additional attributes are allowed.
             validator.validate(config, schema=AliasConfig)
 

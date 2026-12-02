@@ -620,6 +620,25 @@ class TestValidate:
         with pytest.raises((MultiConfigurationError, ConfigurationError)):
             validator.validate(data, PrimitiveSchema)
 
+    def test_nested_missing_field_section(self, validator):
+        """A single nested error exposes the enclosing section."""
+
+        @dataclass
+        class Inner:
+            x: int
+
+        @dataclass
+        class Outer:
+            inner: Inner
+
+        with pytest.raises(ConfigurationError) as exc_info:
+            validator.validate({"inner": {}}, Outer)
+
+        error = exc_info.value
+        assert not isinstance(error, MultiConfigurationError)
+        assert error.section == "inner"
+        assert "'x' is a required property" in error.message
+
     def test_literal(self, validator):
         data = LiteralSchema(mode="dev", level=1, mixed=False)
         validator.validate(data, LiteralSchema)

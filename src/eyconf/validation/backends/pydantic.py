@@ -308,13 +308,16 @@ def to_ConfigurationError(
     }
     config_errors: list[ConfigurationError] = []
     for e in raw_errors:
-        path = ".".join(str(p) for p in e["loc"])
-        field = e["loc"][-1] if e["loc"] else ""
+        loc = [str(p) for p in e["loc"]]
+        path = ".".join(loc)
+        field = loc[-1] if loc else ""
+        parent_path = ".".join(loc[:-1])
         template = _MESSAGE_TEMPLATES.get(e["type"])
         if template is not None:
             msg = template.format(field=field)
-            # Field name is already in the message; no separate section needed.
-            section = None
+            # These messages already name the field; use the parent path so
+            # callers still get the enclosing section.
+            section = parent_path or None
         else:
             msg = e["msg"]
             section = path if path else None

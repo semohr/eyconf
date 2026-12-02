@@ -29,6 +29,14 @@ class TestConfigurationError:
         assert error.message == "Bad value"
         assert error.section == "api.port"
 
+    def test_single_item_list_returns_single_error(self):
+        original = ValidationError("Bad value", path=["api", "port"])
+
+        error = ConfigurationError.from_validation_errors([original])
+
+        assert not isinstance(error, MultiConfigurationError)
+        assert error.section == "api.port"
+
     def test_multiple_validation_errors(self):
         originals = [
             ValidationError("Bad value", path=["api", "port"]),

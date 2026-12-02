@@ -62,6 +62,8 @@ class ConfigurationError(Exception):
                 )
                 for e in error
             ]
+            if len(errors) == 1:
+                return errors[0]
             return MultiConfigurationError(errors)
 
         return cls(
