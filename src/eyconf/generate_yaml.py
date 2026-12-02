@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import re
 from abc import ABC, abstractmethod
-from dataclasses import _MISSING_TYPE, Field, fields, is_dataclass
+from dataclasses import MISSING, Field, fields, is_dataclass
 from types import NoneType, UnionType
 from typing import (
     TYPE_CHECKING,
@@ -230,9 +230,9 @@ def __field_to_lines(
             arg for arg in args if arg is not type(None) and arg is not NoneType
         )
     if default_value is _MISSING_SENTINEL:
-        if not isinstance(field.default, _MISSING_TYPE):
+        if field.default is not MISSING:
             default_value = field.default
-        elif not isinstance(field.default_factory, _MISSING_TYPE):
+        elif field.default_factory is not MISSING:
             default_value = field.default_factory()
         # Special cases default is missing but for usability
         # we manually set it
